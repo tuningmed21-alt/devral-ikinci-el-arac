@@ -1,0 +1,216 @@
+import { ApiError, type Api } from './types';
+
+async function call(method: string, path: string, body?: unknown): Promise<any> {
+  let r: Response;
+  try {
+    r = await fetch(`/api${path}`, {
+      method,
+      ...(body instanceof Blob ? { body, headers: { 'content-type': body.type } } : body !== undefined ? { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } } : {}),
+    });
+  } catch {
+    throw new ApiError('Bağlantı kurulamadı. İnternetini kontrol edip yeniden dene.', 0);
+  }
+  const data = await r.json().catch(() => null);
+  if (!r.ok) throw new ApiError(data?.error ?? 'İşlem tamamlanamadı.', r.status, data?.fields);
+  return data;
+}
+
+const get = (p: string) => call('GET', p);
+const post = (p: string, b: unknown = {}) => call('POST', p, b);
+const put = (p: string, b: unknown = {}) => call('PUT', p, b);
+const patch = (p: string, b: unknown) => call('PATCH', p, b);
+const del = (p: string) => call('DELETE', p, {});
+const qs = (o: Record<string, unknown>) => { const s = new URLSearchParams(); for (const [k, v] of Object.entries(o)) if (v !== null && v !== undefined && v !== '') s.set(k, String(v)); return s.toString(); };
+export const hrefToParams = (href: string) => {
+  const u = new URL(href, 'http://x');
+  const [, c, b, s, m] = u.pathname.split('/').filter(Boolean).map((x) => decodeURIComponent(x));
+  if (c === 'kara' || c === 'deniz') u.searchParams.set('alan', c); else if (c) u.searchParams.set('kategori', c);
+  if (b) u.searchParams.set('marka', b);
+  if (s) u.searchParams.set('seri', s);
+  if (m) u.searchParams.set('model', m);
+  return u.searchParams.toString();
+};
+
+export const api: Api = {
+  session: () => get('/session'),
+  providers: () => get('/auth/providers'),
+  register: (b) => post('/auth/register', b),
+  login: (email, password) => post('/auth/login', { email, password }),
+  emailQuickAuth: (b) => post('/auth/quick-entry', b),
+  phoneQuickAuth: (b) => post('/auth/phone-quick', b),
+  logout: () => post('/auth/logout'),
+  sendEmailCode: () => post('/auth/email/send'),
+  verifyEmail: (code) => post('/auth/email/verify', { code }),
+  sendPhoneCode: (phone) => post('/auth/phone/send', { phone }),
+  verifyPhone: (code) => post('/auth/phone/verify', { code }),
+  forgot: (email) => post('/auth/forgot', { email }),
+  reset: (b) => post('/auth/reset', b),
+  updateMe: (b) => patch('/me', b),
+  changePassword: (current, password) => post('/me/password', { current, password }),
+  loginSessions: () => get('/me/sessions'),
+  revoke: (id) => del(`/me/sessions/${id}`),
+  deleteMe: (password) => post('/me/delete', { password }),
+  exportUrl: () => '/api/me/export',
+  search: (href) => get(`/listings?${hrefToParams(href)}`),
+  listing: (id) => get(`/listings/${id}`),
+  byIds: (ids) => (ids.length ? get(`/listings/ids?ids=${ids.join(',')}`) : Promise.resolve([])),
+  view: (id) => post(`/listings/${id}/view`),
+  phone: (id) => post(`/listings/${id}/phone`),
+  valuation: (s) => get(`/valuation?${qs({ kategori: s.category, marka: s.brand, seri: s.series, yil: s.year, kullanim: s.usage })}`),
+  catalog: (kategori, ust) => get(`/catalog?${qs({ kategori, ust })}`),
+  createRequest: (b) => post('/requests', b),
+  invite: (token) => get(`/invites/${encodeURIComponent(token)}`),
+  declineInvite: (token) => post(`/invites/${encodeURIComponent(token)}/decline`),
+  advisorLog: (answers) => post('/advisor-log', { answers }),
+  myListings: () => get('/me/listings'),
+  myListing: (id) => get(`/me/listings/${id}`),
+  saveListing: (id, b, davet) => (id ? put(`/me/listings/${id}`, b) : post(`/me/listings${davet ? `?davet=${encodeURIComponent(davet)}` : ''}`, b)),
+  quickDraft: (b) => post('/me/listings/quick', b),
+  updateQuickDraft: (id, b) => patch(`/me/listings/${id}/quick`, b),
+  recognize: (id) => post(`/me/listings/${id}/recognize`),
+  askAssistant: (message, history = []) => post('/ai/assistant', { message, history }),
+  aiQuota: () => get('/ai/quota'),
+  chatPublish: (b) => post('/ai/chat-publish', b),
+  createAiWatch: (b) => post('/ai/watch', b),
+  createRadar: (b) => post('/ai/radar', b),
+  analyzeExpertise: (f) => call('POST', '/ai/expertise', f),
+  analyzeListing: (id) => post(`/ai/analyze-listing/${id}`),
+  compareWithAi: (ids) => post('/ai/compare', { ids }),
+  vapidInfo: () => get('/push/vapid'),
+  subscribePush: (b) => post('/push/subscribe', b),
+  submitListing: (id) => post(`/me/listings/${id}/submit`),
+  listingAction: (id, a) => post(`/me/listings/${id}/${a}`),
+  uploadPhoto: (id, f, opts) => {
+    const q = qs({ angle: opts?.angle ?? undefined, masked: opts?.masked ? '1' : undefined });
+    return call('POST', `/me/listings/${id}/photos${q ? `?${q}` : ''}`, f);
+  },
+  photoSearch: (f, budgetMax) => call('POST', `/ai/photo-search${budgetMax ? `?butce=${budgetMax}` : ''}`, f),
+  photoMatch: (b) => post('/listings/photo-match', b),
+  getConsistencyCheck: (id) => get(`/me/listings/${id}/consistency-check`),
+  runConsistencyCheck: (id, b = {}) => post(`/me/listings/${id}/consistency-check`, b),
+  listingDiagnostics: (id) => get(`/me/listings/${id}/diagnostics`),
+  improveListingPreview: (id) => post(`/me/listings/${id}/improve-preview`),
+  improveListingApply: (id, b) => post(`/me/listings/${id}/improve-apply`, b),
+  listingDemand: (id) => get(`/me/listings/${id}/demand`),
+  proposeToRequest: (id, requestId, message = '') => post(`/me/listings/${id}/propose`, { requestId, message }),
+  myRequests: () => get('/me/requests'),
+  setRequestConsent: (id, allowSellerMatch) => post(`/me/requests/${id}/consent`, { allowSellerMatch }),
+  respondProposal: (id, action) => post(`/me/proposals/${id}/respond`, { action }),
+  setGarageOffers: (id, b) => patch(`/me/garage/${id}/offers`, b),
+  garageInquiries: (id) => get(`/me/garage/${id}/inquiries`),
+  respondGarageInquiry: (gid, iid, action, reason = '') => post(`/me/garage/${gid}/inquiries/${iid}/respond`, { action, reason }),
+  requestGarageMatches: (reqId) => get(`/me/requests/${reqId}/garage-matches`),
+  inquireGarage: (gid, b) => post(`/garage/${gid}/inquire`, b),
+  budgetStretch: (href, opts) => {
+    const p = new URLSearchParams(hrefToParams(href));
+    if (opts?.delta) p.set('artis', String(opts.delta));
+    if (opts?.pct) p.set('yuzde', String(opts.pct));
+    return get(`/listings/budget-stretch?${p.toString()}`);
+  },
+  listingTrade: (id) => get(`/me/listings/${id}/trade`),
+  saveListingTrade: (id, b) => put(`/me/listings/${id}/trade`, b),
+  proposeTrade: (kind, listingIds) => post('/me/trades/propose', { kind, listingIds }),
+  decideTrade: (id, decision) => post(`/me/trades/${id}/decide`, { decision }),
+  threadBargain: (tid) => get(`/threads/${tid}/bargain`),
+  startBargain: (tid) => post(`/threads/${tid}/bargain/start`),
+  submitBargain: (tid, amount) => post(`/threads/${tid}/bargain/submit`, { amount }),
+  withdrawBargain: (tid) => post(`/threads/${tid}/bargain/withdraw`),
+  approveBargain: (tid, approve) => post(`/threads/${tid}/bargain/approve`, { approve }),
+  setDealStage: (id, dealStage) => post(`/me/listings/${id}/deal-stage`, { dealStage }),
+  waitlistStatus: (id) => get(`/listings/${id}/waitlist`),
+  joinWaitlist: (id) => post(`/listings/${id}/waitlist/join`),
+  leaveWaitlist: (id) => post(`/listings/${id}/waitlist/leave`),
+  respondWaitlist: (id, action) => post(`/listings/${id}/waitlist/respond`, { action }),
+  advanceWaitlist: (id) => post(`/me/listings/${id}/waitlist/advance`),
+  createPhotoPin: (id, b) => post(`/listings/${id}/photo-pins`, b),
+  threadPins: (tid) => get(`/threads/${tid}/pins`),
+  replyPhotoPin: (tid, pid, answer) => post(`/threads/${tid}/pins/${pid}/reply`, { answer }),
+  uploadPinMedia: (tid, pid, file) => call('POST', `/threads/${tid}/pins/${pid}/media`, file),
+  consentPhotoPin: (tid, pid, allowPublic) => post(`/threads/${tid}/pins/${pid}/consent`, { allowPublic }),
+  publicPins: (id) => get(`/listings/${id}/public-pins`),
+  setGarageQaOptIn: (gid, qaOptIn) => patch(`/me/garage/${gid}/qa-optin`, { qaOptIn }),
+  ownerQa: (kategori, marka, seri) => get(`/owner-qa?${qs({ kategori, marka, seri })}`),
+  askOwnerQa: (b) => post('/owner-qa/questions', b),
+  answerOwnerQa: (qid, b) => post(`/owner-qa/questions/${qid}/answers`, b),
+  editOwnerQaAnswer: (aid, b) => patch(`/owner-qa/answers/${aid}`, b),
+  toggleHelpfulQa: (aid) => post(`/owner-qa/answers/${aid}/helpful`),
+  reportOwnerQa: (b) => post('/owner-qa/report', b),
+  createPoll: (b) => post('/me/polls', b),
+  myPolls: () => get('/me/polls'),
+  managePoll: (id, action, daysValid) => post(`/me/polls/${id}/manage`, { action, daysValid }),
+  publicPoll: (token) => get(`/polls/${encodeURIComponent(token)}`),
+  votePoll: (token, b) => post(`/polls/${encodeURIComponent(token)}/vote`, b),
+  getSellerAssistant: (id) => get(`/me/listings/${id}/assistant`),
+  saveSellerAssistant: (id, b) => put(`/me/listings/${id}/assistant`, b),
+  threadAssistant: (tid) => get(`/threads/${tid}/assistant`),
+  handoffAssistant: (tid) => post(`/threads/${tid}/assistant/handoff`),
+  sendAssistantDraft: (tid, draftId, body) => post(`/threads/${tid}/assistant/send-draft`, { draftId, body }),
+  dismissAssistantDraft: (tid, draftId) => post(`/threads/${tid}/assistant/dismiss-draft`, { draftId }),
+  garagePassport: (gid) => get(`/me/garage/${gid}/passport`),
+  addPassportEntry: (gid, b) => post(`/me/garage/${gid}/passport`, b),
+  extractPassportDoc: (gid, f) => call('POST', `/me/garage/${gid}/passport/extract-doc`, f),
+  uploadPassportDoc: (gid, eid, f) => call('POST', `/me/garage/${gid}/passport/${eid}/doc`, f),
+  deletePassportEntry: (gid, eid) => del(`/me/garage/${gid}/passport/${eid}`),
+  listingPassportSummary: (lid) => get(`/listings/${lid}/passport-summary`),
+  createPassportTransfer: (gid, b) => post(`/me/garage/${gid}/passport/transfer`, b),
+  cancelPassportTransfer: (gid, tid) => post(`/me/garage/${gid}/passport/transfer/${tid}/cancel`),
+  passportTransferPreview: (tok) => get(`/passport-transfers/${encodeURIComponent(tok)}`),
+  respondPassportTransfer: (tok, action) => post(`/passport-transfers/${encodeURIComponent(tok)}/respond`, { action }),
+  listingVideoConfig: (lid) => get(`/me/listings/${lid}/video-config`),
+  recordVideoJob: (lid, b) => post(`/me/listings/${lid}/video-jobs`, b),
+  threadLiveRooms: (tid) => get(`/threads/${tid}/live-rooms`),
+  createLiveRoom: (tid, b) => post(`/threads/${tid}/live-rooms`, b),
+  manageLiveRoom: (rid, action, scheduledAt) => post(`/live-rooms/${rid}/manage`, { action, scheduledAt }),
+  sendLiveSignal: (rid, kind, payload = {}) => post(`/live-rooms/${rid}/signal`, { kind, payload }),
+  pollLiveSignals: (rid, afterId = 0) => get(`/live-rooms/${rid}/signals?after=${afterId}`),
+  orderPhotos: (id, order) => put(`/me/listings/${id}/photos`, { order }),
+  deletePhoto: (id, ph) => del(`/me/listings/${id}/photos/${ph}`),
+  startEids: (id) => post(`/me/listings/${id}/eids`),
+  favorites: () => get('/me/favorites'),
+  favorite: (id, on, note) => (on ? put(`/me/favorites/${id}`, { note }) : del(`/me/favorites/${id}`)),
+  searches: () => get('/me/searches'),
+  saveSearch: (name, query, notify) => post('/me/searches', { name, query, notify }),
+  updateSearch: (id, b) => patch(`/me/searches/${id}`, b),
+  deleteSearch: (id) => del(`/me/searches/${id}`),
+  notices: () => get('/me/notices'),
+  readNotices: () => post('/me/notices/read'),
+  garage: () => get('/me/garage'),
+  saveGarage: (id, b) => (id ? put(`/me/garage/${id}`, b) : post('/me/garage', b)),
+  deleteGarage: (id) => del(`/me/garage/${id}`),
+  threads: () => get('/me/threads'),
+  startThread: (listingId, body) => post('/threads', { listingId, body }),
+  messages: (id) => get(`/threads/${id}`),
+  send: (id, b) => post(`/threads/${id}`, b),
+  answerVisit: (id, message, status) => post(`/threads/${id}/visit`, { message, status }),
+  block: (id, on) => post(`/threads/${id}/block`, { on }),
+  dealer: (slug, page = 1) => get(`/dealers/${slug}?sayfa=${page}`),
+  follow: (slug, on) => put(`/dealers/${slug}/follow`, { on }),
+  applyDealer: (b) => post('/me/dealer', b),
+  openCase: (b) => post('/cases', b),
+  admin: {
+    summary: () => get('/admin/summary'),
+    insights: () => get('/admin/insights'),
+    invites: () => get('/admin/invites'),
+    createInvite: (b) => post('/admin/invites', b),
+    deleteInvite: (id) => del(`/admin/invites/${id}`),
+    requests: (status) => get(`/admin/requests?${qs({ durum: status })}`),
+    updateRequest: (id, status) => post(`/admin/requests/${id}`, { status }),
+    exportDataUrl: (tur) => `/api/admin/export?tur=${encodeURIComponent(tur)}`,
+    listings: (durum, q, sayfa) => get(`/admin/listings?${qs({ durum, q, sayfa })}`),
+    approve: (id) => post(`/admin/listings/${id}/approve`),
+    reject: (id, reason, remove) => post(`/admin/listings/${id}/reject`, { reason, remove }),
+    users: (q) => get(`/admin/users?${qs({ q })}`),
+    userAction: (id, action, reason) => post(`/admin/users/${id}`, { action, reason }),
+    dealers: () => get('/admin/dealers'),
+    dealerAction: (id, action, note) => post(`/admin/dealers/${id}`, { action, note }),
+    cases: (tur) => get(`/admin/cases?${qs({ tur })}`),
+    updateCase: (id, status, resolution, reply) => post(`/admin/cases/${id}`, { status, resolution, reply }),
+    catalog: (kategori, ust) => get(`/admin/catalog?${qs({ kategori, ust })}`),
+    addCatalog: (category, parentId, names) => post('/admin/catalog', { category, parentId, names }),
+    updateCatalog: (id, b) => patch(`/admin/catalog/${id}`, b),
+    settings: () => get('/admin/settings'),
+    saveSettings: (b) => put('/admin/settings', b),
+    audit: () => get('/admin/audit'),
+    accessLogUrl: (day) => `/api/admin/access-log?gun=${day}`,
+  },
+};

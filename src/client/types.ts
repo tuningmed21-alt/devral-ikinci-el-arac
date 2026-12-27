@@ -1,0 +1,560 @@
+import type { MonetizationSettings } from '@/domain/monetization';
+import type { Issue } from '@/domain/rules';
+import type { IceServerConfig, PassportKind, VerificationLevel } from '@/domain/passport';
+import type { TradeCycleMatch, TradePreference } from '@/domain/trade';
+import type { AnonymousDemandItem } from '@/domain/demand-match';
+import type { ConsistencyWarning, SellerDiagnostics } from '@/domain/photo-quality';
+import type { BuyerRequest, Dealer, GarageVehicle, Listing, Message, Notice, Photo, PriceRating, SavedSearch, SearchResult, Thread, User, Valuation } from '@/domain/types';
+
+export type Session = { user: User | null; unread: number; notices: number };
+export type DraftInput = { category: string; brand: string; series: string; model: string | null; title: string; description: string; price: number; year: number; usage: number | null; city: number; district: string; attrs: Record<string, unknown>; panels: Record<string, string>; plate?: string | null; isUrgent?: boolean };
+export type CatalogItem = { id: number; name: string; slug: string };
+export type DetailData = { listing: Listing; rating: PriceRating; similar: Listing[]; isOwner: boolean };
+export type GarageInput = Omit<GarageVehicle, 'id'>;
+export type DealerInput = { tradeName: string; legalName: string; type: 'galeri' | 'yetkili'; licenseNo: string; taxNo: string; city: number; district: string; address: string; phone: string; about: string };
+export type CaseInput = { kind: 'sikayet' | 'yasal' | 'destek'; listingId?: number | null; subject: string; body?: string; name?: string; email?: string; phone?: string; url?: string };
+export type RequestInput = {
+  category: string; brand?: string; series?: string; brandName?: string; seriesName?: string;
+  color?: string; body?: string;
+  yearMin?: number | null; yearMax?: number | null; budgetMax?: number | null; kmMax?: number | null;
+  fuel?: string; gear?: string; city?: number | null; district?: string; notes?: string;
+  contactName: string; contactPhone?: string; contactEmail?: string;
+  notifyApp?: boolean; notifyPush?: boolean; notifyWhatsapp?: boolean; allowSellerMatch?: boolean;
+};
+export type InvitePrefill = { category?: string; brand?: string; series?: string; brandName?: string; seriesName?: string; year?: number | null; price?: number | null; usage?: number | null; city?: number; district?: string };
+export type AdminInvite = { id: number; token: string; sourceUrl: string; contactName: string; note: string; prefill: InvitePrefill; status: 'gonderildi' | 'acildi' | 'yayinlandi' | 'reddetti'; listingId: number | null; listingTitle: string | null; listingStatus: string | null; createdAt: string; openedAt: string | null };
+export type AdminSummary = { queue: number; live: number; requests: number; users: number; dealers: number; reports: number; legal: number; support: number; outbox: number; days: { day: string; listings: number; users: number; messages: number }[]; warnings: string[] };
+export type AdminInsights = {
+  totals: { searches30d: number; zeroSearches30d: number; openRequests: number; totalRequests: number; valuations30d: number; advisor30d: number; events30d: Record<string, number> };
+  topCategories: { key: string; n: number }[];
+  topBrands: { key: string; n: number }[];
+  topCities: { city: number; n: number }[];
+  unmetDemand: { q: string; category: string; brand: string; n: number }[];
+  topValuations: { category: string; brand: string; series: string; n: number; avgYear: number }[];
+};
+export type AdminListing = { listing: Listing; email: string; phone: string | null; openCases: number; market: number | null };
+export type AdminUser = { id: string; name: string; email: string; phone: string | null; role: string; status: string; createdAt: string; emailVerified: boolean; phoneVerified: boolean; identityVerified: boolean; hasGoogle?: boolean; live: number };
+export type AdminCase = { id: number; kind: string; listingId: number | null; listingTitle: string | null; listingStatus: string | null; name: string; email: string; phone: string; subject: string; body: string; url: string; status: string; resolution: string; at: string; closedAt: string | null };
+export type AdminCatalog = { id: number; name: string; slug: string; active: boolean; children: number };
+export type AdminSettings = { newVehicleRuleUntil: string; listingDays: number; announcement: string; maxPhotos: number } & Partial<MonetizationSettings>;
+export type AuditRow = { id: number; at: string; actor: string; action: string; entity: string; entityId: string; meta: unknown; ip: string | null };
+export type Code = { testCode?: string; warning?: string };
+export type LoginSession = { id: string; current: boolean; createdAt: string; lastSeenAt: string; ip: string | null; agent: string | null };
+
+export type VisionVehicle = {
+  brand: string;
+  series: string | null;
+  body: string | null;
+  color: string | null;
+  era: string | null;
+  estimatedYear?: number | null;
+  suggestedTitle?: string | null;
+  suggestedDescription?: string | null;
+  confidence: number;
+  matched: boolean;
+  category: string | null;
+  brandSlug: string | null;
+  seriesSlug: string | null;
+  brandName: string;
+  seriesName: string | null;
+};
+export type AssistantCard = {
+  id: number;
+  title: string;
+  brandName: string;
+  seriesName: string;
+  year: number;
+  price: number;
+  priceText: string;
+  usageText: string | null;
+  cityText: string;
+  colorText: string | null;
+  fuelGearText: string | null;
+  thumb: string | null;
+  href: string;
+};
+export type WatchDraft = {
+  category: string;
+  brand: string;
+  series: string;
+  brandName: string;
+  seriesName: string;
+  color: string;
+  body: string;
+  fuel: string;
+  gear: string;
+  yearMin: number | null;
+  yearMax: number | null;
+  budgetMax: number | null;
+  kmMax: number | null;
+  city: number | null;
+  district: string;
+  summary: string;
+  searchHref: string;
+};
+export type CreatedWatchInfo = {
+  id: number;
+  summary: string;
+  savedSearchCreated: boolean;
+};
+export type AiQuotaStatus = {
+  used: number;
+  limit: number;
+  remaining: number;
+  day: string;
+};
+export type AssistantResponse = {
+  reply: string;
+  cards: AssistantCard[];
+  totalMatched: number;
+  searchHref: string;
+  requestHref: string;
+  prompts: string[];
+  model: string;
+  watchDraft: WatchDraft | null;
+  createdWatch?: CreatedWatchInfo | null;
+  quota?: AiQuotaStatus;
+  offTopic?: boolean;
+};
+export type ChatPublishDraft = {
+  category: string;
+  brand: string;
+  series: string;
+  brandName: string;
+  seriesName: string;
+  year: number | null;
+  usage: number | null;
+  price: number | null;
+  city: number;
+  district: string;
+  title: string;
+  description: string;
+  attrs: Record<string, unknown>;
+  panels: Record<string, string>;
+  isUrgent: boolean;
+  photoCount: number;
+};
+export type ChatPublishResponse = {
+  reply: string;
+  draft: ChatPublishDraft;
+  missing: string[];
+  readyToPublish: boolean;
+  wantsPublish: boolean;
+  model: string;
+};
+export type AiWatchInput = Partial<WatchDraft> & {
+  notes?: string;
+  contactName?: string;
+  contactPhone?: string;
+  contactEmail?: string;
+  notifyApp?: boolean;
+  notifyPush?: boolean;
+  notifyWhatsapp?: boolean;
+};
+export type RecognizeResult = { id: string; multiple: boolean; irrelevant: boolean; message?: string; vehicles?: VisionVehicle[] };
+export type RecognizeResponse = { status: 'tamam' | 'hizmet-yok' | 'hata' | 'bos'; results: RecognizeResult[]; message?: string };
+export type ExpertiseResponse = {
+  status: 'tamam' | 'hizmet-yok' | 'hata';
+  panels: Record<string, string>;
+  filledCount: number;
+  summary: string;
+  tramerNote?: string | null;
+  message?: string;
+};
+export type ListingAiReview = {
+  kararBaslik: string;
+  fiyatYorumu: string;
+  artilar: string[];
+  dikkatEdilecekler: string[];
+  saticiyaSorular: string[];
+  model: string;
+};
+export type AiCompareResponse = {
+  ozetKarar: string;
+  kazananId: number | null;
+  karsilastirma: { id: number; baslik: string; arti: string; eksi: string; kimIcinUygun: string }[];
+  senaryolar: { sehirIciVeEkonomi: string; uzunYolVeAile: string; hizliIkinciElSatis: string };
+  model: string;
+};
+export type RadarInput = {
+  category?: string;
+  brand?: string;
+  city?: number | null;
+  budgetMax?: number | null;
+  minDiscountPct?: number;
+};
+export type RadarCreated = { id: number; summary: string; minDiscountPct: number };
+export type PhotoSearchCandidate = {
+  brand: string | null;
+  brandName: string;
+  series: string | null;
+  seriesName: string | null;
+  category: string | null;
+  body: string | null;
+  color: string | null;
+  era: string | null;
+  estimatedYear: number | null;
+  confidence: number;
+};
+export type PhotoSearchResponse = {
+  status: 'tamam' | 'ilgisiz' | 'manuel';
+  lowConfidence: boolean;
+  irrelevant: boolean;
+  multiple?: boolean;
+  message: string;
+  detected: {
+    category: string | null;
+    brand: string | null;
+    brandName: string | null;
+    series: string | null;
+    seriesName: string | null;
+    body: string | null;
+    color: string | null;
+    yearMin: number | null;
+    yearMax: number | null;
+    budgetMax: number | null;
+    era: string | null;
+    confidence: number;
+    rawBrand: string;
+    rawSeries: string | null;
+  } | null;
+  candidates: PhotoSearchCandidate[];
+  exactMatches: Listing[];
+  similarMatches: { listing: Listing; differences: string[] }[];
+  searchHref: string;
+  watchDraft: WatchDraft | null;
+};
+export type ConsistencyCheckResponse = {
+  status: 'temiz' | 'uyari' | 'inceleme_istendi';
+  warnings: ConsistencyWarning[];
+  reviewNote: string;
+  checkedAt: string;
+  stale?: boolean;
+};
+export type ImprovePreviewResponse = {
+  currentTitle: string;
+  currentDescription: string;
+  suggestedTitle: string;
+  suggestedDescription: string;
+  note: string;
+  model: string;
+};
+export type ListingDemandResponse = {
+  exact: AnonymousDemandItem[];
+  close: AnonymousDemandItem[];
+  uniqueBuyerCount: number;
+};
+export type MyRequestsResponse = {
+  requests: {
+    id: number; category: string; brandName: string; seriesName: string;
+    budgetMax: number | null; yearMin: number | null; yearMax: number | null; kmMax: number | null;
+    city: number | null; status: string; allowSellerMatch: boolean; createdAt: string;
+  }[];
+  proposals: {
+    id: number; requestId: number; listingId: number; title: string; price: number;
+    year: number; usage: number | null; city: number; district: string; listingStatus: string;
+    thumb: string; message: string; status: string; threadId: string | null; createdAt: string;
+  }[];
+};
+export type GarageInquiriesResponse = {
+  openToOffers: boolean;
+  city: number | null;
+  minExpectedPrice: number | null;
+  shareFields: { brandSeries: boolean; year: boolean; usage: boolean; region: boolean };
+  matchedBuyerCount: number;
+  inquiries: { id: number; offerPrice: number | null; message: string; status: string; buyerInitials: string; createdAt: string }[];
+};
+export type GarageMatchItem = {
+  garageId: string; category: string; brandName: string; seriesName: string;
+  year: number | null; usage: number | null; locationLabel: string | null; myInquiryStatus: string | null;
+};
+export type BudgetStretchResponse = {
+  currentMax: number; nextMax: number; delta: number; pct: number;
+  steps: { delta: number; label: string; pct: number }[];
+  totalCurrent: number; totalNew: number;
+  newItems: { listing: Listing; extraCost: number; gains: string[] }[];
+};
+export type ListingTradeResponse = {
+  preference: TradePreference;
+  matches: TradeCycleMatch[];
+  proposals: {
+    id: number; kind: 'ikili' | 'uclu'; cycleKey: string; status: string; createdAt: string;
+    legs: { ownerId: string; mine: boolean; giveListingId: number; giveTitle: string; givePrice: number; receiveListingId: number; receiveTitle: string; receivePrice: number; cashDelta: number; decision: string }[];
+  }[];
+  disclaimer: string;
+};
+export type SecretBargainResponse = {
+  bargain: {
+    id: string; status: string; roundNo: number; listingPriceSnapshot: number;
+    iSubmitted: boolean; otherSubmitted: boolean; proposedPrice: number | null;
+    iApproved: boolean; otherApproved: boolean; expiresAt: string;
+  } | null;
+  stepSize: number;
+  attemptsLeft: number;
+  disclosure: string;
+};
+export type WaitlistStatusResponse = {
+  dealStage: 'acik' | 'gorusme_suruyor';
+  listingStatus: string;
+  queueCount: number;
+  isOwner: boolean;
+  myStatus: string | null;
+  myPosition: number | null;
+  respondUntil: string | null;
+  respondWindowHours: number;
+  disclaimer: string;
+};
+export type PhotoPinItem = {
+  id: string; photoId: string | null; photoUrl: string | null; photoValid: boolean;
+  x: number; y: number; question: string; answer: string;
+  replyMediaUrl: string | null; replyMediaMime: string | null;
+  buyerPublicConsent: boolean; sellerPublicConsent: boolean;
+  createdAt: string; answeredAt: string | null;
+};
+export type PublicPinItem = {
+  id: string; photoId: string; x: number; y: number; question: string; answer: string; answeredAt: string | null;
+};
+export type OwnerQaResponse = {
+  optInOwnerCount: number;
+  myHasGarageModel: boolean;
+  questions: {
+    id: number; question: string; yearHint: number | null; fuelHint: string;
+    askerInitials: string; createdAt: string;
+    answers: {
+      id: number; body: string; ownershipMonths: number | null;
+      garageRegisteredBadge: boolean; authorInitials: string; mine: boolean;
+      helpfulCount: number; myVoted: boolean; createdAt: string;
+    }[];
+  }[];
+};
+export type PollSummary = {
+  id: string; token: string; url: string; title: string; listingIds: number[];
+  voteCount: number; expiresAt: string; closedAt: string | null; createdAt: string;
+};
+export type PublicPollView = {
+  title: string; expiresAt: string; hasVoted: boolean; note: string;
+  items: { id: number; title: string; price: number; year: number; usage: number | null; city: number; district: string; status: string; thumb: string }[];
+  tallies: { total: number; counts: Record<number, number>; percents: Record<number, number> };
+  comments: { listingId: number; voterName: string; comment: string; at: string }[];
+};
+export type SellerAssistantConfig = {
+  mode: 'kapali' | 'taslak' | 'otomatik';
+  bargainNote: string; tradeNote: string; visitHours: string; maintenanceNote: string; extraFaq: string;
+  aiConfigured?: boolean;
+};
+export type ThreadAssistantState = {
+  mode: 'kapali' | 'taslak' | 'otomatik';
+  paused: boolean;
+  drafts: { id: number; body: string; handoffReason: string; createdAt: string }[];
+};
+export type PassportEntryItem = {
+  id: number; kind: PassportKind; eventDate: string; km: number | null;
+  title: string; notes: string; hasDoc: boolean; docUrl: string | null; docMime: string | null;
+  verificationLevel: VerificationLevel; shareOnListingId: number | null; createdAt: string;
+};
+export type GaragePassportResponse = {
+  entries: PassportEntryItem[];
+  transfers: { id: string; url: string; entryCount: number; status: string; expiresAt: string }[];
+  myListings: { id: number; title: string; status: string }[];
+  disclaimer: string;
+};
+export type PublicPassportSummaryItem = {
+  id: number; kind: PassportKind; eventDate: string; km: number | null; title: string; verificationLevel: VerificationLevel;
+};
+export type PassportTransferPreview = {
+  isSender: boolean; expiresAt: string; disclaimer: string;
+  vehicle: { category: string; brandName: string; seriesName: string; year: number; usage: number | null };
+  entries: { kind: PassportKind; eventDate: string; km: number | null; title: string }[];
+};
+export type ListingVideoConfig = {
+  listingId: number; status: string; publicUrl: string; versionHash: string; ttsConfigured: boolean;
+  photos: { id: string; url: string; thumb: string; masked: boolean }[];
+  jobs: { id: string; durationSec: number; aspect: string; status: string; isCurrent: boolean; createdAt: string }[];
+};
+export type LiveRoomItem = {
+  id: string; scheduledAt: string; checklist: string[]; status: string; expiresAt: string; requestedByMe: boolean; createdAt: string;
+};
+export type ThreadLiveRoomsResponse = {
+  rooms: LiveRoomItem[]; iceServers: IceServerConfig[]; stunConfigured: boolean; turnConfigured: boolean;
+};
+export type { ConsistencyWarning, SellerDiagnostics, AnonymousDemandItem, TradePreference, TradeCycleMatch };
+export interface Api {
+  session(): Promise<Session>;
+  providers(): Promise<{ google: boolean; googleWebReady?: boolean; facebook?: boolean; instagram?: boolean }>;
+  register(b: { firstName?: string; lastName?: string; email: string; password: string; terms: boolean; marketing?: boolean }): Promise<{ user: User } & Code>;
+  login(email: string, password: string): Promise<{ user: User }>;
+  emailQuickAuth(b: { email: string; password: string; terms?: boolean; marketing?: boolean }): Promise<{ user: User; created: boolean }>;
+  phoneQuickAuth(b: { phone: string; password: string; mode?: 'giris' | 'uye-ol' | 'auto'; terms?: boolean }): Promise<{ user: User; created?: boolean }>;
+  logout(): Promise<unknown>;
+  sendEmailCode(): Promise<Code>;
+  verifyEmail(code: string): Promise<unknown>;
+  sendPhoneCode(phone: string): Promise<Code>;
+  verifyPhone(code: string): Promise<unknown>;
+  forgot(email: string): Promise<Code>;
+  reset(b: { email: string; code: string; password: string }): Promise<unknown>;
+  updateMe(b: Partial<Pick<User, 'firstName' | 'lastName' | 'showFullName' | 'marketing'>> & { phone?: string }): Promise<unknown>;
+  changePassword(current: string, password: string): Promise<unknown>;
+  loginSessions(): Promise<LoginSession[]>;
+  revoke(id: string): Promise<unknown>;
+  deleteMe(password: string): Promise<{ ok: boolean; storageRetry: boolean }>;
+  exportUrl(): string | null;
+  search(href: string): Promise<SearchResult>;
+  listing(id: number): Promise<DetailData>;
+  byIds(ids: number[]): Promise<Listing[]>;
+  view(id: number): Promise<unknown>;
+  phone(id: number): Promise<{ phone: string | null; tel?: string; note?: string }>;
+  valuation(s: { category: string; brand: string; series: string; year: number; usage: number | null }): Promise<{ valuation: Valuation | null }>;
+  catalog(category: string, parent: number | null): Promise<CatalogItem[]>;
+  createRequest(b: RequestInput): Promise<{ id: number }>;
+  invite(token: string): Promise<{ contactName: string; prefill: InvitePrefill; status: string }>;
+  declineInvite(token: string): Promise<unknown>;
+  advisorLog(answers: Record<string, string>): Promise<unknown>;
+  myListings(): Promise<(Listing & { threadCount: number })[]>;
+  myListing(id: number): Promise<{ listing: Listing; issues: Issue[]; eids: 'kapali' | 'deneme' | 'canli' }>;
+  saveListing(id: number | null, b: DraftInput, davet?: string | null): Promise<{ id: number }>;
+  submitListing(id: number): Promise<unknown>;
+  quickDraft(b: { title: string; description: string }): Promise<{ id: number }>;
+  updateQuickDraft(id: number, b: { title: string; description: string }): Promise<unknown>;
+  recognize(id: number): Promise<RecognizeResponse>;
+  askAssistant(message: string, history?: { role: 'user' | 'assistant'; text: string }[]): Promise<AssistantResponse>;
+  aiQuota(): Promise<AiQuotaStatus>;
+  chatPublish(b: { message: string; draft: ChatPublishDraft }): Promise<ChatPublishResponse>;
+  createAiWatch(b: AiWatchInput): Promise<CreatedWatchInfo & { pushAvailable: boolean; whatsappReady: boolean }>;
+  createRadar(b: RadarInput): Promise<RadarCreated>;
+  analyzeExpertise(file: Blob): Promise<ExpertiseResponse>;
+  analyzeListing(id: number): Promise<ListingAiReview>;
+  compareWithAi(ids: number[]): Promise<AiCompareResponse>;
+  vapidInfo(): Promise<{ enabled: boolean; publicKey: string; whatsappReady: boolean }>;
+  subscribePush(b: { requestId?: number | null; subscription: { endpoint: string; keys: { p256dh: string; auth: string } } }): Promise<{ ok: boolean }>;
+  listingAction(id: number, a: 'durdur' | 'surdur' | 'satildi' | 'sil'): Promise<unknown>;
+  uploadPhoto(id: number, file: Blob, opts?: { angle?: string | null; masked?: boolean }): Promise<Photo>;
+  photoSearch(file: Blob, budgetMax?: number | null): Promise<PhotoSearchResponse>;
+  photoMatch(criteria: {
+    category?: string | null; brand?: string | null; brandName?: string | null;
+    series?: string | null; seriesName?: string | null; body?: string | null; color?: string | null;
+    yearMin?: number | null; yearMax?: number | null; budgetMax?: number | null;
+  }): Promise<Pick<PhotoSearchResponse, 'exactMatches' | 'similarMatches' | 'searchHref' | 'watchDraft'>>;
+  getConsistencyCheck(id: number): Promise<ConsistencyCheckResponse>;
+  runConsistencyCheck(id: number, opts?: { checkOdometer?: boolean; requestReview?: boolean; reviewNote?: string }): Promise<ConsistencyCheckResponse>;
+  listingDiagnostics(id: number): Promise<SellerDiagnostics>;
+  improveListingPreview(id: number): Promise<ImprovePreviewResponse>;
+  improveListingApply(id: number, b: { title?: string; description?: string }): Promise<{ ok: boolean; id: number; title: string; description: string }>;
+  listingDemand(id: number): Promise<ListingDemandResponse>;
+  proposeToRequest(listingId: number, requestId: number, message?: string): Promise<{ id: number; status: 'beklemede' }>;
+  myRequests(): Promise<MyRequestsResponse>;
+  setRequestConsent(requestId: number, allowSellerMatch: boolean): Promise<{ ok: boolean; allowSellerMatch: boolean }>;
+  respondProposal(proposalId: number, action: 'kabul' | 'red' | 'engelle'): Promise<{ ok: boolean; status: string; threadId: string | null }>;
+  setGarageOffers(garageId: string, b: { openToOffers: boolean; city?: number | null; minExpectedPrice?: number | null; shareFields?: { brandSeries: boolean; year: boolean; usage: boolean; region: boolean } }): Promise<{ ok: boolean; openToOffers: boolean }>;
+  garageInquiries(garageId: string): Promise<GarageInquiriesResponse>;
+  respondGarageInquiry(garageId: string, inquiryId: number, action: 'kabul' | 'red' | 'kapat' | 'sikayet', reason?: string): Promise<{ ok: boolean; status: string }>;
+  requestGarageMatches(requestId: number): Promise<GarageMatchItem[]>;
+  inquireGarage(garageId: string, b: { offerPrice?: number | null; message: string; requestId?: number | null }): Promise<{ id: number; status: 'beklemede' }>;
+  budgetStretch(href: string, opts?: { delta?: number; pct?: number }): Promise<BudgetStretchResponse>;
+  listingTrade(id: number): Promise<ListingTradeResponse>;
+  saveListingTrade(id: number, b: Omit<TradePreference, 'listingId'>): Promise<{ ok: boolean }>;
+  proposeTrade(kind: 'ikili' | 'uclu', listingIds: number[]): Promise<{ id: number; status: 'beklemede' }>;
+  decideTrade(proposalId: number, decision: 'kabul' | 'red'): Promise<{ ok: boolean; status: string }>;
+  threadBargain(threadId: string): Promise<SecretBargainResponse>;
+  startBargain(threadId: string): Promise<SecretBargainResponse>;
+  submitBargain(threadId: string, amount: number): Promise<SecretBargainResponse>;
+  withdrawBargain(threadId: string): Promise<SecretBargainResponse>;
+  approveBargain(threadId: string, approve: boolean): Promise<SecretBargainResponse>;
+  setDealStage(listingId: number, dealStage: 'acik' | 'gorusme_suruyor'): Promise<{ ok: boolean; dealStage: 'acik' | 'gorusme_suruyor' }>;
+  waitlistStatus(listingId: number): Promise<WaitlistStatusResponse>;
+  joinWaitlist(listingId: number): Promise<{ ok: boolean; position: number; queueCount: number }>;
+  leaveWaitlist(listingId: number): Promise<{ ok: boolean }>;
+  respondWaitlist(listingId: number, action: 'ilgileniyor' | 'vazgecti'): Promise<{ ok: boolean; status: string; threadId: string | null }>;
+  advanceWaitlist(listingId: number): Promise<{ ok: boolean; called: boolean; respondUntil: string | null; message: string }>;
+  createPhotoPin(listingId: number, b: { photoId: string; x: number; y: number; question: string }): Promise<{ pinId: string; threadId: string }>;
+  threadPins(threadId: string): Promise<PhotoPinItem[]>;
+  replyPhotoPin(threadId: string, pinId: string, answer: string): Promise<{ ok: boolean }>;
+  uploadPinMedia(threadId: string, pinId: string, file: Blob): Promise<{ ok: boolean; mediaUrl: string; mime: string }>;
+  consentPhotoPin(threadId: string, pinId: string, allowPublic: boolean): Promise<{ buyerPublicConsent: boolean; sellerPublicConsent: boolean }>;
+  publicPins(listingId: number): Promise<PublicPinItem[]>;
+  setGarageQaOptIn(garageId: string, qaOptIn: boolean): Promise<{ ok: boolean; qaOptIn: boolean }>;
+  ownerQa(category: string, brand: string, series: string): Promise<OwnerQaResponse>;
+  askOwnerQa(b: { category: string; brand: string; series: string; yearHint?: number | null; fuelHint?: string; listingId?: number | null; question: string }): Promise<{ id: number; notifiedCount: number }>;
+  answerOwnerQa(questionId: number, b: { body: string; ownershipMonths?: number | null }): Promise<{ id: number }>;
+  editOwnerQaAnswer(answerId: number, b: { body: string; ownershipMonths?: number | null }): Promise<{ ok: boolean }>;
+  toggleHelpfulQa(answerId: number): Promise<{ voted: boolean; helpfulCount: number }>;
+  reportOwnerQa(b: { targetType: 'soru' | 'yanit'; targetId: number; reason: string }): Promise<{ ok: boolean }>;
+  createPoll(b: { title: string; listingIds: number[]; daysValid?: number }): Promise<{ id: string; token: string; url: string; expiresAt: string }>;
+  myPolls(): Promise<PollSummary[]>;
+  managePoll(pollId: string, action: 'kapat' | 'yenile', daysValid?: number): Promise<{ ok: boolean; closed?: boolean; token?: string; url?: string; expiresAt?: string }>;
+  publicPoll(token: string): Promise<PublicPollView>;
+  votePoll(token: string, b: { listingId: number; voterName?: string; comment?: string }): Promise<{ ok: boolean; alreadyVoted: boolean }>;
+  getSellerAssistant(listingId: number): Promise<SellerAssistantConfig>;
+  saveSellerAssistant(listingId: number, b: Omit<SellerAssistantConfig, 'aiConfigured'>): Promise<{ ok: boolean; mode: string }>;
+  threadAssistant(threadId: string): Promise<ThreadAssistantState>;
+  handoffAssistant(threadId: string): Promise<{ ok: boolean; paused: boolean }>;
+  sendAssistantDraft(threadId: string, draftId: number, body: string): Promise<{ ok: boolean }>;
+  dismissAssistantDraft(threadId: string, draftId: number): Promise<{ ok: boolean }>;
+  garagePassport(garageId: string): Promise<GaragePassportResponse>;
+  addPassportEntry(garageId: string, b: { kind: PassportKind; eventDate: string; km?: number | null; title: string; notes?: string; shareOnListingId?: number | null }): Promise<{ id: number }>;
+  extractPassportDoc(garageId: string, file: Blob): Promise<{ ok: boolean; message: string; suggestedDate: string | null; suggestedKm: number | null; suggestedTitle: string | null }>;
+  uploadPassportDoc(garageId: string, entryId: number, file: Blob): Promise<{ ok: boolean; docUrl: string; mime: string; verificationLevel: 'belgeli' }>;
+  deletePassportEntry(garageId: string, entryId: number): Promise<{ ok: boolean }>;
+  listingPassportSummary(listingId: number): Promise<PublicPassportSummaryItem[]>;
+  createPassportTransfer(garageId: string, b: { entryIds: number[]; daysValid?: number }): Promise<{ id: string; token: string; url: string; expiresAt: string; previewEntries: { kind: PassportKind; eventDate: string; km: number | null; title: string }[] }>;
+  cancelPassportTransfer(garageId: string, transferId: string): Promise<{ ok: boolean }>;
+  passportTransferPreview(token: string): Promise<PassportTransferPreview>;
+  respondPassportTransfer(token: string, action: 'kabul' | 'red'): Promise<{ ok: boolean; status: 'kabul' | 'red'; newGarageId: string | null }>;
+  listingVideoConfig(listingId: number): Promise<ListingVideoConfig>;
+  recordVideoJob(listingId: number, b: { photoIds: string[]; durationSec: 15 | 30; aspect: '9:16' | '1:1'; status?: 'hazir' | 'iptal' }): Promise<{ id: string; versionHash: string; status: string }>;
+  threadLiveRooms(threadId: string): Promise<ThreadLiveRoomsResponse>;
+  createLiveRoom(threadId: string, b: { scheduledAt: string; checklist: string[] }): Promise<{ id: string; status: 'istendi' }>;
+  manageLiveRoom(roomId: string, action: 'onayla' | 'reddet' | 'iptal' | 'tamamla' | 'yeniden_planla', scheduledAt?: string): Promise<{ ok: boolean; status: string }>;
+  sendLiveSignal(roomId: string, kind: 'offer' | 'answer' | 'ice' | 'bye' | 'ready', payload?: Record<string, unknown>): Promise<{ id: number }>;
+  pollLiveSignals(roomId: string, after?: number): Promise<{ signals: { id: number; kind: string; payload: Record<string, unknown> }[] }>;
+  orderPhotos(id: number, order: string[]): Promise<unknown>;
+  deletePhoto(id: number, photo: string): Promise<unknown>;
+  startEids(id: number): Promise<{ url: string }>;
+  favorites(): Promise<{ items: Listing[]; notes: Record<string, string> }>;
+  favorite(id: number, on: boolean, note?: string): Promise<unknown>;
+  searches(): Promise<SavedSearch[]>;
+  saveSearch(name: string, query: string, notify: boolean): Promise<unknown>;
+  updateSearch(id: string, b: { notify?: boolean; seen?: boolean }): Promise<unknown>;
+  deleteSearch(id: string): Promise<unknown>;
+  notices(): Promise<Notice[]>;
+  readNotices(): Promise<unknown>;
+  garage(): Promise<GarageVehicle[]>;
+  saveGarage(id: string | null, b: GarageInput): Promise<unknown>;
+  deleteGarage(id: string): Promise<unknown>;
+  threads(): Promise<Thread[]>;
+  startThread(listingId: number, body: string): Promise<{ id: string }>;
+  messages(id: string): Promise<Message[]>;
+  send(id: string, b: { body?: string; visit?: { at: string; place: string } }): Promise<unknown>;
+  answerVisit(id: string, message: string, status: 'kabul' | 'red'): Promise<unknown>;
+  block(id: string, on: boolean): Promise<unknown>;
+  dealer(slug: string, page?: number): Promise<{ dealer: Dealer; listings: SearchResult }>;
+  follow(slug: string, on: boolean): Promise<unknown>;
+  applyDealer(b: DealerInput): Promise<unknown>;
+  openCase(b: CaseInput): Promise<{ number: number }>;
+  admin: {
+    summary(): Promise<AdminSummary>;
+    insights(): Promise<AdminInsights>;
+    invites(): Promise<AdminInvite[]>;
+    createInvite(b: { sourceUrl: string; contactName: string; note: string; prefill: InvitePrefill }): Promise<{ id: number; token: string; url: string }>;
+    deleteInvite(id: number): Promise<unknown>;
+    requests(status?: string): Promise<BuyerRequest[]>;
+    updateRequest(id: number, status: 'acik' | 'eslesti' | 'kapandi'): Promise<unknown>;
+    exportDataUrl(tur: 'hepsi' | 'ilanlar' | 'talepler' | 'aramalar'): string;
+    listings(status: string, q: string, page: number): Promise<AdminListing[]>;
+    approve(id: number): Promise<unknown>;
+    reject(id: number, reason: string, remove: boolean): Promise<unknown>;
+    users(q: string): Promise<AdminUser[]>;
+    userAction(id: string, action: string, reason: string): Promise<unknown>;
+    dealers(): Promise<(Dealer & { email: string })[]>;
+    dealerAction(id: string, action: string, note: string): Promise<unknown>;
+    cases(kind: string): Promise<AdminCase[]>;
+    updateCase(id: number, status: 'islemde' | 'kapandi', resolution: string, reply: boolean): Promise<unknown>;
+    catalog(category: string, parent: number | null): Promise<AdminCatalog[]>;
+    addCatalog(category: string, parentId: number | null, names: string): Promise<{ added: number }>;
+    updateCatalog(id: number, b: { name?: string; active?: boolean }): Promise<unknown>;
+    settings(): Promise<AdminSettings>;
+    saveSettings(b: AdminSettings): Promise<unknown>;
+    audit(): Promise<AuditRow[]>;
+    accessLogUrl(day: string): string | null;
+  };
+}
+export class ApiError extends Error { constructor(message: string, public status: number, public fields: Record<string, string> = {}) { super(message); } }

@@ -1,0 +1,42 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.p12
+*.pfx
+*.key
+
+# Dependencies & builds
+**/node_modules/
+**/.next/
+**/.vercel/
+out/
+dist/
+build/
+coverage/
+
+# Python
+**/__pycache__/
+*.pyc
+*.pyo
+**/.venv/
+venv/
+
+# Logs, DB & OS
+*.log
+*.db
+*.sqlite
+*.sqlite3
+.DS_Store
+Thumbs.db
+yedek*/
+
+# Local caches & backups
+.cache/
+cache/
+*.tsbuildinfo
+next-env.d.ts

@@ -1,0 +1,16 @@
+node_modules
+.next
+.env
+.env*
+!.env.example
+.vercel
+.git
+.cache
+cache
+dist
+*.zip
+yedek-*
+*.tsbuildinfo
+tests
+docs
+*.md
